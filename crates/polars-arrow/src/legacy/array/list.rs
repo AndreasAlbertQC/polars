@@ -149,10 +149,13 @@ impl<'a> AnonymousBuilder<'a> {
                     .collect::<Vec<_>>();
 
                 let values = concatenate::concatenate_unchecked(&arrays)?;
-                (dtype.clone(), values)
+                // Use values.dtype() to ensure the list dtype matches the actual values dtype
+                // This preserves any metadata that may be present in the concatenated arrays
+                (values.dtype().clone(), values)
             } else {
                 let values = concatenate::concatenate(&self.arrays)?;
-                (inner_dtype.clone(), values)
+                // Use values.dtype() to ensure consistency and preserve metadata
+                (values.dtype().clone(), values)
             }
         };
         let dtype = ListArray::<i64>::default_datatype(inner_dtype);

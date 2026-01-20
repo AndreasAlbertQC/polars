@@ -562,6 +562,29 @@ def test_list_slice_5866() -> None:
     assert s.list.slice(1).to_list() == [[2, 3, 4], [2, 1]]
 
 
+def test_list_slice_struct_with_enum_25821() -> None:
+    # https://github.com/pola-rs/polars/issues/25821
+    # Slicing a list of structs containing an Enum field should preserve enum metadata
+    enum_dtype = pl.Enum(["a", "b", "c"])
+    df = pl.select(x=pl.concat_list(pl.struct(y=pl.lit("a", enum_dtype))))
+
+    # These operations should not panic
+    result_head = df.select(pl.col.x.list.head(1))
+    result_tail = df.select(pl.col.x.list.tail(1))
+    result_slice = df.select(pl.col.x.list.slice(0, 1))
+
+    # Verify the schema preserves the enum type
+    expected_dtype = pl.List(pl.Struct({"y": enum_dtype}))
+    assert result_head.schema["x"] == expected_dtype
+    assert result_tail.schema["x"] == expected_dtype
+    assert result_slice.schema["x"] == expected_dtype
+
+    # Verify the data is correct
+    assert result_head.to_dict(as_series=False) == {"x": [[{"y": "a"}]]}
+    assert result_tail.to_dict(as_series=False) == {"x": [[{"y": "a"}]]}
+    assert result_slice.to_dict(as_series=False) == {"x": [[{"y": "a"}]]}
+
+
 def test_list_gather() -> None:
     s = pl.Series("a", [[1, 2, 3], [4, 5], [6, 7, 8]])
     # mypy: we make it work, but idiomatic is `arr.get`.
